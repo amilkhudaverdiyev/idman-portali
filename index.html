@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+V1<!DOCTYPE html>
 <html lang="az">
 <head>
 <meta charset="UTF-8">
@@ -506,6 +506,25 @@ select.ucl-native-hidden{
   </div>
 </div>
 
+<div class="overlay" id="photoLibOverlay" onclick="if(event.target===this)closePhotoLibrary()" style="display:none;align-items:center;justify-content:center;padding:16px;z-index:20001;">
+  <div class="draw-modal" style="width:100%;max-width:410px;max-height:85vh;display:flex;flex-direction:column;padding:18px;text-align:left;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3 style="color:var(--ucl-gold);font-size:13px;font-weight:800;letter-spacing:.6px;margin:0;text-transform:uppercase;">📚 Şəkil Linkləri Kitabxanası</h3>
+      <button type="button" onclick="closePhotoLibrary()" style="background:none;border:none;color:#cfd6e6;font-size:16px;font-weight:800;cursor:pointer;padding:2px 6px;">✕</button>
+    </div>
+
+    <div style="background:rgba(0,12,45,.55);border:1px solid rgba(212,175,55,.22);border-radius:10px;padding:10px;margin-bottom:12px;">
+      <input type="text" id="libPhotoName" class="adm-input" placeholder="Komanda / Şəkil adı (məs: Arsenal)" style="margin-bottom:6px;">
+      <div style="display:flex;gap:6px;">
+        <input type="text" id="libPhotoUrl" class="adm-input" placeholder="Şəkil linki (https://...)" onkeydown="if(event.key==='Enter')addPhotoToLibrary()">
+        <button type="button" class="side-btn" style="padding:8px 12px;flex-shrink:0;" onclick="addPhotoToLibrary()">+ Əlavə et</button>
+      </div>
+    </div>
+
+    <div id="photoLibList" style="overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px;"></div>
+  </div>
+</div>
+
 <div class="ucl-picker-overlay" id="uclPickerOverlay" onclick="if(event.target===this)closeUclPicker()">
   <div class="ucl-picker-sheet" role="dialog" aria-modal="true">
     <div class="ucl-picker-header">
@@ -625,6 +644,7 @@ function collectTournamentState(){
     potIdx,
     matchResults: window.matchResults || {},
     topScorers,
+    photoLibrary,
     poBracket: JSON.parse(localStorage.getItem('ucl_po_bracket') || 'null'),
     r16Bracket: JSON.parse(localStorage.getItem('ucl_r16_bracket') || 'null'),
     tbdPoOrder: JSON.parse(localStorage.getItem('ucl_tbd_po_order') || 'null'),
@@ -666,6 +686,10 @@ function applyTournamentState(st){
     if(Array.isArray(st.topScorers)){
       topScorers = st.topScorers;
       localStorage.setItem('ucl_scorers', JSON.stringify(topScorers));
+    }
+    if(Array.isArray(st.photoLibrary) && st.photoLibrary.length){
+      photoLibrary = st.photoLibrary;
+      localStorage.setItem('ucl_photo_library', JSON.stringify(photoLibrary));
     }
     if(st.poBracket) localStorage.setItem('ucl_po_bracket', JSON.stringify(st.poBracket));
     else localStorage.removeItem('ucl_po_bracket');
@@ -1038,23 +1062,40 @@ function renderAdmin(){
   applyAdminUI();
   if(!isAdmin) return;
   if(!adminDraft) adminDraft = JSON.parse(JSON.stringify(teamsData));
-  let h = "";
+  let h = `
+    <div style="margin-bottom:12px;text-align:right;">
+      <button type="button" class="side-btn" onclick="openPhotoLibrary('add', 1)">📚 Link Kitabxanasını Aç (${photoLibrary.length})</button>
+    </div>`;
+
   for(let p=1;p<=4;p++){
     const list = adminDraft[`p${p}`];
     h += `<div class="pot-card" style="margin-bottom:12px;">
       <span class="pot-label">SƏBƏT ${p} — <span style="color:${list.length===9?'#00ff88':'#ff4d4d'}">${list.length}/9</span></span>`;
     list.forEach((t,i) => {
-      h += `<div class="adm-row">
-        <label style="cursor:pointer;flex:0 0 auto">${t.lg ? `<img class="tlogo" style="width:30px;height:30px;margin:0" src="${t.lg}">` : `<span class="tlogo ph" style="width:30px;height:30px;font-size:14px;margin:0">+</span>`}<input type="file" accept="image/*" style="display:none" onchange="adminLogoPick(${p},${i},this)"></label>
+      h += `<div class="adm-row" style="flex-wrap:wrap;">
+        <label style="cursor:pointer;flex:0 0 auto">
+          ${t.lg ? `<img class="tlogo" style="width:30px;height:30px;margin:0" src="${t.lg}" onerror="this.style.display='none'">` : `<span class="tlogo ph" style="width:30px;height:30px;font-size:14px;margin:0">+</span>`}
+          <input type="file" accept="image/*" style="display:none" onchange="adminLogoPick(${p},${i},this)">
+        </label>
         ${t.lg ? `<button class="adm-del" onclick="adminLogoClear(${p},${i})">⌫</button>` : ''}
-        <input class="adm-input" style="flex:2" value="${t.n}" oninput="adminEdit(${p},${i},'n',this.value)">
-        <input class="adm-input" style="flex:1;text-align:center;color:var(--ucl-gold)" maxlength="3" value="${t.l}" oninput="adminEdit(${p},${i},'l',this.value)">
-        <button class="adm-del" onclick="adminDel(${p},${i})">✕</button></div>`;
+        <input class="adm-input" style="flex:2;min-width:95px;" value="${t.n}" oninput="adminEdit(${p},${i},'n',this.value)">
+        <input class="adm-input" style="flex:0 0 54px;text-align:center;color:var(--ucl-gold)" maxlength="3" value="${t.l}" oninput="adminEdit(${p},${i},'l',this.value)">
+        <button class="adm-del" onclick="adminDel(${p},${i})">✕</button>
+        <div style="display:flex;gap:5px;width:100%;margin-top:4px;">
+          <input class="adm-input" style="flex:1;font-size:10px;color:#7dd3fc;" placeholder="Şəkil linki (https://...)" value="${t.lg || ''}" onchange="adminLogoLink(${p},${i},this.value)">
+          <button type="button" class="side-btn" style="padding:6px 10px;flex-shrink:0;" onclick="openPhotoLibrary('edit', ${p}, ${i})">📚 Seç</button>
+        </div>
+      </div>`;
     });
-    h += `<div class="adm-row" style="margin-top:8px;">
-        <input class="adm-input" style="flex:2" id="add-n-${p}" placeholder="Yeni komanda">
-        <input class="adm-input" style="flex:1;text-align:center" id="add-l-${p}" maxlength="3" placeholder="ÖLK">
-        <button class="side-btn" onclick="adminAdd(${p})">+</button></div></div>`;
+    h += `<div class="adm-row" style="margin-top:8px;flex-wrap:wrap;">
+        <input class="adm-input" style="flex:2;min-width:95px;" id="add-n-${p}" placeholder="Yeni komanda">
+        <input class="adm-input" style="flex:0 0 54px;text-align:center" id="add-l-${p}" maxlength="3" placeholder="ÖLK">
+        <button class="side-btn" onclick="adminAdd(${p})">+</button>
+        <div style="display:flex;gap:5px;width:100%;margin-top:4px;">
+          <input class="adm-input" style="flex:1;font-size:10px;color:#7dd3fc;" id="add-lg-${p}" placeholder="Şəkil linki (istəyə bağlı: https://...)">
+          <button type="button" class="side-btn" style="padding:6px 10px;flex-shrink:0;" onclick="openPhotoLibrary('add', ${p})">📚 Seç</button>
+        </div>
+      </div></div>`;
   }
   document.getElementById('adminTeams').innerHTML = h;
 }
@@ -1075,14 +1116,20 @@ function adminLogoPick(p,i,input){
   r.readAsDataURL(f);
 }
 function adminLogoClear(p,i){ delete adminDraft[`p${p}`][i].lg; renderAdmin(); }
+function adminLogoLink(p,i,val){
+  adminDraft[`p${p}`][i].lg = String(val || '').trim();
+  renderAdmin();
+}
 function adminEdit(p,i,f,v){ adminDraft[`p${p}`][i][f] = v; }
 function adminDel(p,i){ adminDraft[`p${p}`].splice(i,1); renderAdmin(); }
 function adminAdd(p){
   const n = cleanTxt(document.getElementById(`add-n-${p}`).value);
   const l = cleanTxt(document.getElementById(`add-l-${p}`).value).slice(0,3);
+  const lgInput = document.getElementById(`add-lg-${p}`);
+  const lg = lgInput ? lgInput.value.trim() : "";
   if(!n || !l){ alert('Komanda adı və ölkə kodu daxil edin.'); return; }
   if(Object.values(adminDraft).flat().some(t => cleanTxt(t.n) === n)){ alert('Bu komanda artıq var.'); return; }
-  adminDraft[`p${p}`].push({n, l, lg: ""}); renderAdmin();
+  adminDraft[`p${p}`].push({n, l, lg}); renderAdmin();
 }
 async function saveTeams(){
   if(!isAdmin || !adminDraft) return;
@@ -1104,7 +1151,7 @@ async function saveTeams(){
   if(!same){
     ['ucl_results','ucl_drawn','ucl_pot','ucl_po_bracket','ucl_r16_bracket','ucl_tbd_po_order','ucl_tbd_r16_order','ucl_league_force','ucl_schedules_v1','ucl_8rounds_v1'].forEach(k => localStorage.removeItem(k));
     if(sb){
-      await sb.from('ucl_state').upsert({ id: STATE_ROW_ID, data: { teamsData: adminDraft }, updated_at: new Date().toISOString() });
+      await sb.from('ucl_state').upsert({ id: STATE_ROW_ID, data: { teamsData: adminDraft, photoLibrary }, updated_at: new Date().toISOString() });
     }
   } else {
     teamsData = adminDraft;
@@ -1818,9 +1865,9 @@ function showResetUI(){
 
 async function clearAllData(){
   if(!isAdmin) return;
-  Object.keys(localStorage).filter(k => k !== 'ucl_custom_teams').forEach(k => localStorage.removeItem(k));
+  Object.keys(localStorage).filter(k => k !== 'ucl_custom_teams' && k !== 'ucl_photo_library').forEach(k => localStorage.removeItem(k));
   if(sb){
-    await sb.from('ucl_state').upsert({ id: STATE_ROW_ID, data: {}, updated_at: new Date().toISOString() });
+    await sb.from('ucl_state').upsert({ id: STATE_ROW_ID, data: { photoLibrary }, updated_at: new Date().toISOString() });
   }
   location.reload();
 }
@@ -2356,6 +2403,132 @@ function saveScorers(){
     localStorage.setItem('ucl_scorers', JSON.stringify(topScorers));
     syncToSupabase();
   } catch(e) {}
+}
+
+/* ===== FOTO LİNK KİTABXANASI ===== */
+const DEFAULT_PHOTO_LIBRARY = [
+  { name: "Qarabağ FK", url: "https://upload.wikimedia.org/wikipedia/en/a/a4/Qaraba%C4%9F_FK_logo.svg" },
+  { name: "Real Madrid", url: "https://upload.wikimedia.org/wikipedia/en/5/56/Real_Madrid_CF.svg" },
+  { name: "Barcelona", url: "https://upload.wikimedia.org/wikipedia/en/4/47/FC_Barcelona_%28crest%29.svg" },
+  { name: "Manchester City", url: "https://upload.wikimedia.org/wikipedia/en/e/eb/Manchester_City_FC_badge.svg" },
+  { name: "Bayern Munich", url: "https://upload.wikimedia.org/wikipedia/commons/1/1b/FC_Bayern_M%C3%BCnchen_logo_%282002%29.svg" },
+  { name: "Liverpool", url: "https://upload.wikimedia.org/wikipedia/en/0/0c/Liverpool_FC.svg" },
+  { name: "Arsenal", url: "https://upload.wikimedia.org/wikipedia/en/5/53/Arsenal_FC.svg" },
+  { name: "Milan", url: "https://upload.wikimedia.org/wikipedia/commons/d/d0/Logo_of_AC_Milan.svg" }
+];
+
+let photoLibrary = [];
+try {
+  const savedLib = JSON.parse(localStorage.getItem('ucl_photo_library') || 'null');
+  photoLibrary = Array.isArray(savedLib) && savedLib.length ? savedLib : [...DEFAULT_PHOTO_LIBRARY];
+} catch(e) {
+  photoLibrary = [...DEFAULT_PHOTO_LIBRARY];
+}
+
+let activePhotoTarget = null;
+
+function savePhotoLibrary(){
+  try {
+    localStorage.setItem('ucl_photo_library', JSON.stringify(photoLibrary));
+    syncToSupabase();
+  } catch(e) {}
+}
+
+function openPhotoLibrary(mode, p, i = null){
+  activePhotoTarget = { mode, p, i };
+  const ov = document.getElementById('photoLibOverlay');
+  if(!ov) return;
+  renderPhotoLibraryList();
+  ov.style.display = 'flex';
+}
+
+function closePhotoLibrary(){
+  const ov = document.getElementById('photoLibOverlay');
+  if(ov) ov.style.display = 'none';
+  activePhotoTarget = null;
+}
+
+function addPhotoToLibrary(){
+  const nameEl = document.getElementById('libPhotoName');
+  const urlEl = document.getElementById('libPhotoUrl');
+  if(!urlEl) return;
+
+  const url = urlEl.value.trim();
+  if(!url){ urlEl.focus(); return; }
+
+  const rawName = nameEl ? nameEl.value.trim() : '';
+  const fallbackName = url.split('/').pop().split('?')[0] || 'Komanda';
+  const name = rawName || fallbackName;
+
+  const exists = photoLibrary.find(item => item.url === url);
+  if(!exists){
+    photoLibrary.unshift({
+      id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      name,
+      url
+    });
+    savePhotoLibrary();
+  }
+
+  if(nameEl) nameEl.value = '';
+  urlEl.value = '';
+  renderPhotoLibraryList();
+}
+
+function selectPhotoFromLibrary(url, itemName = ''){
+  const cleanName = cleanTxt(itemName || '');
+  if(activePhotoTarget){
+    const { mode, p, i } = activePhotoTarget;
+    if(mode === 'edit' && i !== null && adminDraft && adminDraft[`p${p}`] && adminDraft[`p${p}`][i]){
+      adminDraft[`p${p}`][i].lg = url;
+      if(cleanName) adminDraft[`p${p}`][i].n = cleanName;
+      renderAdmin();
+    } else if(mode === 'add'){
+      const addLg = document.getElementById(`add-lg-${p}`);
+      const addN = document.getElementById(`add-n-${p}`);
+      const addL = document.getElementById(`add-l-${p}`);
+      if(addLg) addLg.value = url;
+      if(addN && cleanName) addN.value = cleanName;
+      if(addL && !addL.value.trim()) addL.focus();
+    }
+  }
+  closePhotoLibrary();
+}
+
+function deletePhotoFromLibrary(idx){
+  photoLibrary.splice(idx, 1);
+  savePhotoLibrary();
+  renderPhotoLibraryList();
+}
+
+function renderPhotoLibraryList(){
+  const listEl = document.getElementById('photoLibList');
+  if(!listEl) return;
+
+  if(!photoLibrary.length){
+    listEl.innerHTML = `<div style="text-align:center;padding:20px;color:#8a8f9c;font-size:10px;">Kitabxana boşdur. Yuxarıdan yeni link əlavə edin.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = photoLibrary.map((item, idx) => {
+    const safeUrl = String(item.url || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const safeName = String(item.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(0,28,85,.45);border:1px solid rgba(212,175,55,.22);border-radius:10px;padding:8px;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+          <img src="${item.url}" alt="" onerror="this.style.display='none'" style="width:28px;height:28px;object-fit:contain;border-radius:6px;background:rgba(0,0,0,.35);flex-shrink:0;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:10.5px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.name}</div>
+            <div style="font-size:8.5px;color:#9aa3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.url}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button type="button" onclick="selectPhotoFromLibrary('${safeUrl}', '${safeName}')" style="background:#00ff88;color:#041024;border:none;border-radius:6px;padding:6px 9px;font-size:9.5px;font-weight:900;cursor:pointer;">Seç</button>
+          <button type="button" onclick="deletePhotoFromLibrary(${idx})" class="adm-del" style="padding:5px 8px;">✕</button>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 function populateScorerTeams(){
