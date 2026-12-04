@@ -1,4 +1,4 @@
-V1<!DOCTYPE html>
+V2<!DOCTYPE html>
 <html lang="az">
 <head>
 <meta charset="UTF-8">
@@ -213,7 +213,7 @@ select.ucl-native-hidden{
 
 <audio id="bgMusic" loop preload="auto">
   <!-- GitHub-dakı raw MP3 linkinizi aşağıdakı src-ə yazın -->
-  <source src="https://raw.githubusercontent.com/amilkhudaverdiyev/idman-portali/refs/heads/main/videoplayback.mp3" type="audio/mpeg">
+  <source src="https://raw.githubusercontent.com/amilkhudaverdiyev/idman-portali/refs/heads/main/videoplayback1.mp3" type="audio/mpeg">
 </audio>
 
 <div class="header">
@@ -1564,8 +1564,124 @@ function getAllScheduleMatches(){
 function getScheduleSignature(allMatches){
   return allMatches.map(m => m.key).sort().join('|');
 }
+function shuffleArray(arr){
+  const copy = [...arr];
+  for(let i = copy.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
 function build8RoundFixtures(forceRebuild = false){
+  const rounds = {1:[],2:[],3:[],4:[],5:[],6:[],7:[],8:[]};
+  const allMatches = getAllScheduleMatches();
+  if(!allMatches.length) return rounds;
+
+  const sig = getScheduleSignature(allMatches);
+
+  if(!forceRebuild){
+    try {
+      const cachedRaw = localStorage.getItem('uel_8rounds_v1');
+      if(cachedRaw){
+        const cached = JSON.parse(cachedRaw);
+        if(cached && cached.sig === sig && cached.rounds){
+          let totalCached = 0;
+          for(let r=1;r<=8;r++) totalCached += (cached.rounds[r] || []).length;
+          if(totalCached === allMatches.length){
+            return cached.rounds;
+          }
+        }
+      }
+    } catch(e) {}
+  }
+
+  const baseTeamNames = allFlat.map(t => t.n);
+  const adj = {};
+  baseTeamNames.forEach(n => adj[n] = []);
+  allMatches.forEach(m => {
+    adj[m.home].push({ opp: m.away, match: m });
+    adj[m.away].push({ opp: m.home, match: m });
+  });
+
+  const usedKeys = new Set();
+
+  function backtrack(roundNum, usedInRound, currentMatches, roundOrder){
+    if(roundNum > 8) return true;
+    if(currentMatches.length === 18){
+      rounds[roundNum] = shuffleArray(currentMatches);
+      return backtrack(roundNum + 1, new Set(), [], shuffleArray(baseTeamNames));
+    }
+
+    const activeOrder = roundOrder.length ? roundOrder : shuffleArray(baseTeamNames);
+    const nextTeam = activeOrder.find(n => !usedInRound.has(n));
+    if(!nextTeam) return false;
+
+    const candidates = shuffleArray(adj[nextTeam])
+      .filter(e => !usedKeys.has(e.match.key) && !usedInRound.has(e.opp));
+
+    for(const cand of candidates){
+      usedKeys.add(cand.match.key);
+      usedInRound.add(nextTeam);
+      usedInRound.add(cand.opp);
+      currentMatches.push(cand.match);
+
+      if(backtrack(roundNum, usedInRound, currentMatches, activeOrder)) return true;
+
+      currentMatches.pop();
+      usedInRound.delete(nextTeam);
+      usedInRound.delete(cand.opp);
+      usedKeys.delete(cand.match.key);
+    }
+
+    return false;
+  }
+
+  const solved = backtrack(1, new Set(), [], shuffleArray(baseTeamNames));
+  if(!solved){
+    const fallbackRounds = {1:[],2:[],3:[],4:[],5:[],6:[],7:[],8:[]};
+    const assigned = new Set();
+
+    for(let r=1;r<=8;r++){
+      const usedNow = new Set();
+      const orderNow = shuffleArray(baseTeamNames);
+      for(const n of orderNow){
+        if(usedNow.has(n)) continue;
+        const entry = shuffleArray(adj[n]).find(e => !assigned.has(e.match.key) && !usedNow.has(e.opp));
+        if(entry){
+          assigned.add(entry.match.key);
+          usedNow.add(n);
+          usedNow.add(entry.opp);
+          fallbackRounds[r].push(entry.match);
+        }
+      }
+      fallbackRounds[r] = shuffleArray(fallbackRounds[r]);
+    }
+    allMatches.forEach(m => {
+      if(!assigned.has(m.key)){
+        for(let r=1;r<=8;r++){
+          if(fallbackRounds[r].length < 18){
+            fallbackRounds[r].push(m);
+            assigned.add(m.key);
+            break;
+          }
+        }
+      }
+    });
+
+    try {
+      localStorage.setItem('uel_8rounds_v1', JSON.stringify({ sig, rounds: fallbackRounds }));
+    } catch(e) {}
+    return fallbackRounds;
+  }
+
+  try {
+    localStorage.setItem('uel_8rounds_v1', JSON.stringify({ sig, rounds }));
+  } catch(e) {}
+  return rounds;
+}
+
+/*function build8RoundFixtures(forceRebuild = false){
   const rounds = {1:[],2:[],3:[],4:[],5:[],6:[],7:[],8:[]};
   const allMatches = getAllScheduleMatches();
   if(!allMatches.length) return rounds;
@@ -1673,7 +1789,7 @@ function build8RoundFixtures(forceRebuild = false){
   } catch(e) {}
   return rounds;
 }
-
+*/
 /*function updateRoundsView(){
   populateFixtureTeamFilter();
   if(!roundFixtures || !roundFixtures[1] || roundFixtures[1].length === 0){
