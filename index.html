@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+V1<!DOCTYPE html>
 <html lang="az">
 <head>
 <meta charset="UTF-8">
@@ -1674,7 +1674,7 @@ function build8RoundFixtures(forceRebuild = false){
   return rounds;
 }
 
-function updateRoundsView(){
+/*function updateRoundsView(){
   populateFixtureTeamFilter();
   if(!roundFixtures || !roundFixtures[1] || roundFixtures[1].length === 0){
     roundFixtures = build8RoundFixtures(false);
@@ -1733,6 +1733,73 @@ function updateRoundsView(){
   });
 
   container.innerHTML = html || `<div style="text-align:center;padding:40px;color:#8a8f9c;font-size:11px;">Seçilən filtr üzrə oyun tapılmadı.</div>`;
+}
+*/
+  function isDrawFinished(){
+  return Array.isArray(drawnOrder) && drawnOrder.length >= 36;
+}
+
+function updateRoundsView(){
+  populateFixtureTeamFilter();
+  const container = document.getElementById('roundsList');
+  if(!container) return;
+
+  if(!isDrawFinished()){
+    const count = Array.isArray(drawnOrder) ? drawnOrder.length : 0;
+    container.innerHTML = `<div style="text-align:center;padding:50px;color:#9ca3af;font-size:12px;">Püşkatma hələ bitməyib (${count}/36 komanda seçilib). Püşk tam bitdikdən sonra Fixtures görünəcək.</div>`;
+    return;
+  }
+
+  if(!roundFixtures || !roundFixtures[1] || roundFixtures[1].length === 0){
+    roundFixtures = build8RoundFixtures(true);
+  }
+
+  const roundFilter = parseInt((document.getElementById('fixRoundSelect') || {}).value || '0', 10) || 0;
+  const teamFilter = (document.getElementById('fixTeamSelect') || {}).value || '';
+
+  const roundsToShow = roundFilter ? [roundFilter] : [1,2,3,4,5,6,7,8];
+  let html = '';
+
+  roundsToShow.forEach(r => {
+    const matches = (roundFixtures[r] || []).filter(m => !teamFilter || m.home === teamFilter || m.away === teamFilter);
+    if(!matches.length) return;
+
+    const doneInRound = matches.filter(m => {
+      const res = (window.matchResults || {})[m.key] || {};
+      return has(res[m.home]) && has(res[m.away]);
+    }).length;
+
+    html += `<div class="round-block">
+      <div class="round-title">
+        <span>ROUND ${r}</span>
+        <span class="round-count">${doneInRound}/${matches.length} PLAYED</span>
+      </div>`;
+
+    matches.forEach(m => {
+      const res = (window.matchResults && window.matchResults[m.key]) ? window.matchResults[m.key] : {[m.home]:"", [m.away]:""};
+      const vH = has(res[m.home]) ? res[m.home] : '';
+      const vA = has(res[m.away]) ? res[m.away] : '';
+      html += `<div class="fix-match-row">
+        <div class="fix-team-side">
+          ${logo(m.home)}
+          <span class="fix-team-name">${m.home}</span>
+        </div>
+        <div class="fix-score-box">
+          <input type="number" min="0" value="${vH}" onkeydown="handleEnter(event,this)" oninput="updateScore('${m.home}','${m.away}',this.value,true)" placeholder="-">
+          <span style="color:var(--ucl-gold);font-size:10px;font-weight:900;">:</span>
+          <input type="number" min="0" value="${vA}" onkeydown="handleEnter(event,this)" oninput="updateScore('${m.home}','${m.away}',this.value,false)" placeholder="-">
+        </div>
+        <div class="fix-team-side away">
+          <span class="fix-team-name">${m.away}</span>
+          ${logo(m.away)}
+        </div>
+      </div>`;
+    });
+
+    html += `</div>`;
+  });
+
+  container.innerHTML = html || `<div style="text-align:center;padding:40px;color:#9ca3af;font-size:11px;">Seçilən filtr üzrə oyun tapılmadı.</div>`;
 }
 
 function selectTeamRow(el){
